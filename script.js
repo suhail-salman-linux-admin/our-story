@@ -1,128 +1,134 @@
-const screens = document.querySelectorAll('.screen');
-const openBtn = document.getElementById('open-btn');
-const noBtn = document.getElementById('no-btn');
-const toastMsg = document.getElementById('toast-msg');
-const arena = document.getElementById('arena');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
 
-// Music Elements
-const bgMusic = document.getElementById('bg-music');
-const musicToggle = document.getElementById('music-toggle');
-const musicStatus = document.getElementById('music-status');
-let isPlaying = false;
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
 
-function playMusic() {
-  bgMusic.play().then(() => {
-    isPlaying = true;
-    musicToggle.classList.add('playing');
-    musicStatus.textContent = 'On';
-  }).catch(() => {
-    // Autoplay blocked until direct tap
-  });
-}
+// Photo ka exact filename aur niche dikhne wala naam
+const IMAGE_SRC = 'photo.jpg';
+const DISPLAY_NAME = 'SUHAIL';
 
-function toggleMusic() {
-  if (isPlaying) {
-    bgMusic.pause();
-    isPlaying = false;
-    musicToggle.classList.remove('playing');
-    musicStatus.textContent = 'Off';
-  } else {
-    playMusic();
-  }
-}
+let particles = [];
+const mouse = { x: null, y: null, radius: 90 };
 
-musicToggle.addEventListener('click', toggleMusic);
-
-const wittyLines = [
-  "The button ran away because it knows you want to say yes 😉",
-  "Try again... it's not gonna bite 😉",
-  "Nice try, Your Highness, wrong button 👑",
-  "Error 404: 'No' option not available for Noureen 💜"
-];
-let dodgeCount = 0;
-
-function goToScreen(num) {
-  screens.forEach(s => s.classList.remove('active'));
-  const target = document.getElementById(`screen-${num}`);
-  if (target) target.classList.add('active');
-
-  if (num === 4) {
-    startTypewriter();
-  }
-}
-
-// Screen 1 -> Screen 2 + Start Music
-openBtn.addEventListener('click', () => {
-  playMusic();
-  goToScreen(2);
+window.addEventListener('mousemove', (e) => {
+  mouse.x = e.x;
+  mouse.y = e.y;
 });
 
-// Runaway "No" button logic
-function moveNoButton() {
-  const maxX = arena.clientWidth - noBtn.offsetWidth - 10;
-  const maxY = arena.clientHeight - noBtn.offsetHeight - 10;
-
-  const randX = Math.max(10, Math.floor(Math.random() * maxX));
-  const randY = Math.max(10, Math.floor(Math.random() * maxY));
-
-  noBtn.style.position = 'absolute';
-  noBtn.style.left = `${randX}px`;
-  noBtn.style.top = `${randY}px`;
-
-  toastMsg.textContent = wittyLines[dodgeCount % wittyLines.length];
-  toastMsg.classList.add('show');
-  dodgeCount++;
-}
-
-noBtn.addEventListener('mouseover', moveNoButton);
-noBtn.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  moveNoButton();
+window.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 0) {
+    mouse.x = e.touches[0].clientX;
+    mouse.y = e.touches[0].clientY;
+  }
 });
-noBtn.addEventListener('click', moveNoButton);
 
-// Yes button celebration
-function acceptProposal() {
-  if (!isPlaying) playMusic();
-  goToScreen(3);
-  launchEmojiBurst(['👑', '💜', '✨', '🌸', '💖'], 26);
-}
+class Drone {
+  constructor(targetX, targetY, brightness) {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.targetX = targetX;
+    this.targetY = targetY;
+    this.size = brightness > 170 ? 2.1 : 1.5;
+    this.ease = 0.03 + Math.random() * 0.03;
+    this.color = brightness > 180 ? '#fff6d6' : '#f5c77e';
+    this.phase = Math.random() * Math.PI * 2;
+  }
 
-// Typewriter letter effect (Screen 4)
-const letterText = `Happy Princess Day.\n\nSome people need a crown to feel royal. You just walk in, smile, and everything around you feels brighter.\n\nYou deserve to be treated like royalty today and every single day. Whatever kingdom you rule, I'm so glad I get to be part of yours.`;
-
-let typingTimer = null;
-function startTypewriter() {
-  const target = document.getElementById('typewriter-body');
-  target.textContent = '';
-  clearInterval(typingTimer);
-  let i = 0;
-
-  typingTimer = setInterval(() => {
-    if (i < letterText.length) {
-      target.textContent += letterText.charAt(i);
-      i++;
-    } else {
-      clearInterval(typingTimer);
+  update() {
+    if (mouse.x !== null) {
+      const dx = mouse.x - this.x;
+      const dy = mouse.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < mouse.radius) {
+        const angle = Math.atan2(dy, dx);
+        const force = (mouse.radius - dist) / mouse.radius;
+        this.x -= Math.cos(angle) * force * 18;
+        this.y -= Math.sin(angle) * force * 18;
+      }
     }
-  }, 28);
-}
 
-// Floating Emoji Burst
-function launchEmojiBurst(emojis, count) {
-  const layer = document.getElementById('confetti-layer');
-  for (let i = 0; i < count; i++) {
-    const el = document.createElement('span');
-    el.className = 'float-emoji';
-    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-    el.style.left = Math.random() * 95 + 'vw';
-    el.style.bottom = '-20px';
-    el.style.animationDuration = (1.8 + Math.random() * 1.4) + 's';
-    layer.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    this.phase += 0.04;
+    const hoverX = Math.cos(this.phase) * 0.7;
+    const hoverY = Math.sin(this.phase) * 0.7;
+
+    this.x += (this.targetX + hoverX - this.x) * this.ease;
+    this.y += (this.targetY + hoverY - this.y) * this.ease;
+  }
+
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = '#ffbe55';
+    ctx.fill();
   }
 }
 
-document.getElementById('burst-btn').addEventListener('click', () => {
-  launchEmojiBurst(['💜', '👑', '✨', '🌷'], 30);
+function buildDroneShow(img) {
+  particles = [];
+  const offCanvas = document.createElement('canvas');
+  const offCtx = offCanvas.getContext('2d');
+
+  offCanvas.width = canvas.width;
+  offCanvas.height = canvas.height;
+
+  const maxH = canvas.height * 0.58;
+  const scale = Math.min((canvas.width * 0.75) / img.width, maxH / img.height);
+  const drawW = img.width * scale;
+  const drawH = img.height * scale;
+  const offsetX = (canvas.width - drawW) / 2;
+  const offsetY = canvas.height * 0.08;
+
+  offCtx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+  const fontSize = Math.min(canvas.width * 0.11, 72);
+  offCtx.font = `bold ${fontSize}px Arial`;
+  offCtx.fillStyle = '#ffffff';
+  offCtx.textAlign = 'center';
+  offCtx.fillText(DISPLAY_NAME, canvas.width / 2, offsetY + drawH + fontSize * 1.15);
+
+  const imageData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height).data;
+  const gap = canvas.width < 600 ? 6 : 8;
+
+  for (let y = 0; y < offCanvas.height; y += gap) {
+    for (let x = 0; x < offCanvas.width; x += gap) {
+      const index = (y * offCanvas.width + x) * 4;
+      const r = imageData[index];
+      const g = imageData[index + 1];
+      const b = imageData[index + 2];
+      const a = imageData[index + 3];
+
+      const brightness = (r + g + b) / 3;
+
+      if (a > 128 && brightness > 95) {
+        particles.push(new Drone(x, y, brightness));
+      }
+    }
+  }
+}
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.shadowBlur = 0;
+
+  for (let i = 0; i < particles.length; i++) {
+    particles[i].update();
+    particles[i].draw();
+  }
+  requestAnimationFrame(animate);
+}
+
+const img = new Image();
+img.src = IMAGE_SRC;
+img.onload = () => {
+  buildDroneShow(img);
+  animate();
+};
+
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if (img.complete) buildDroneShow(img);
 });
